@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0A1220"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="MEISHI / 名刺スキャナー"
+            android:textColor="#FFFFFF"
+            android:textSize="25sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="日本語対応 ML Kit OCR テスト版"
+            android:textColor="#9AABC2"
+            android:textSize="13sp"
+            android:layout_marginBottom="18dp"/>
+
+        <Button
+            android:id="@+id/selectButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="名刺画像を選択"/>
+
+        <Button
+            android:id="@+id/rotateButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="画像を90°回転"/>
+
+        <ImageView
+            android:id="@+id/previewImage"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="12dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="名刺プレビュー"/>
+
+        <Button
+            android:id="@+id/ocrButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="日本語OCRを実行"/>
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="画像を選択してください"
+            android:textColor="#52D6D0"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="読み取り結果（確認用）"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:textSize="16sp"/>
+
+        <TextView
+            android:id="@+id/resultText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111E31"
+            android:textColor="#EAF1FB"
+            android:padding="14dp"
+            android:text="ここにOCR結果が表示されます"
+            android:textIsSelectable="true"
+            android:layout_marginTop="8dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="※ この試作版は画像を端末内で処理します。Outlook登録機能はまだ接続していません。"
+            android:textColor="#9AABC2"
+            android:textSize="12sp"
+            android:layout_marginTop="16dp"/>
+
+    </LinearLayout>
+</ScrollView>
