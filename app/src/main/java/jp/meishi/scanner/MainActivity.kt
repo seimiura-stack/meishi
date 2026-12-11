@@ -75,8 +75,12 @@ class MainActivity : AppCompatActivity() {
                 setPadding(14, 8, 14, 8)
                 setBackgroundColor(0xFF111E31.toInt())
                 minHeight = 48
-                singleLine = label != "住所"
-            }
+if (label != "住所") {
+    setSingleLine(true)
+} else {
+    setSingleLine(false)
+}
+            
             fieldsContainer.addView(edit)
             inputs[label] = edit
         }
