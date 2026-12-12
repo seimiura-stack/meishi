@@ -1,3 +1,4 @@
+
 package jp.meishi.scanner
 
 import android.graphics.Bitmap
@@ -25,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rawResult: TextView
     private lateinit var ocrButton: Button
     private lateinit var fieldsContainer: LinearLayout
+
     private val inputs = linkedMapOf<String, EditText>()
 
     private val labels = listOf(
@@ -40,13 +42,19 @@ class MainActivity : AppCompatActivity() {
                     currentBitmap = contentResolver.openInputStream(uri)?.use {
                         BitmapFactory.decodeStream(it)
                     }
+
                     preview.setImageBitmap(currentBitmap)
-                    status.text = if (currentBitmap != null)
+
+                    status.text = if (currentBitmap != null) {
                         "画像を読み込みました。OCRを実行してください。"
-                    else "画像を読み込めませんでした。"
+                    } else {
+                        "画像を読み込めませんでした。"
+                    }
+
                     ocrButton.isEnabled = currentBitmap != null
                     clearFields()
                     rawResult.text = "OCR実行後、認識した原文をここに表示します。"
+
                 } catch (e: Exception) {
                     status.text = "画像を開けませんでした: ${e.localizedMessage}"
                 }
@@ -64,15 +72,21 @@ class MainActivity : AppCompatActivity() {
         fieldsContainer = findViewById(R.id.fieldsContainer)
 
         createFields()
+
         ocrButton.isEnabled = false
 
         findViewById<Button>(R.id.selectButton).setOnClickListener {
             picker.launch("image/*")
         }
+
         findViewById<Button>(R.id.rotateButton).setOnClickListener {
             rotatePreview()
         }
-        ocrButton.setOnClickListener { runOcr() }
+
+        ocrButton.setOnClickListener {
+            runOcr()
+        }
+
         findViewById<Button>(R.id.clearButton).setOnClickListener {
             clearFields()
             status.text = "入力内容をクリアしました。"
@@ -81,12 +95,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun createFields() {
         labels.forEach { label ->
+
             fieldsContainer.addView(TextView(this).apply {
                 text = label
                 setTextColor(0xFF52D6D0.toInt())
                 textSize = 13f
                 setPadding(2, 12, 2, 3)
             })
+
             val edit = EditText(this).apply {
                 hint = "$label を入力"
                 setTextColor(0xFFEAF1FB.toInt())
@@ -97,6 +113,7 @@ class MainActivity : AppCompatActivity() {
                 minHeight = 48
                 setSingleLine(label != "住所")
             }
+
             fieldsContainer.addView(edit)
             inputs[label] = edit
         }
@@ -104,24 +121,42 @@ class MainActivity : AppCompatActivity() {
 
     private fun rotatePreview() {
         val bitmap = currentBitmap ?: return
-        val matrix = Matrix().apply { postRotate(90f) }
+
+        val matrix = Matrix().apply {
+            postRotate(90f)
+        }
+
         currentBitmap = Bitmap.createBitmap(
-            bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true
+            bitmap,
+            0,
+            0,
+            bitmap.width,
+            bitmap.height,
+            matrix,
+            true
         )
+
         preview.setImageBitmap(currentBitmap)
         status.text = "画像を90°回転しました。"
     }
 
     private fun runOcr() {
         val bitmap = currentBitmap ?: return
+
         status.text = "日本語OCRを実行中…"
         ocrButton.isEnabled = false
+
         val recognizer = TextRecognition.getClient(
             JapaneseTextRecognizerOptions.Builder().build()
         )
+
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result: Text ->
-                rawResult.text = result.text.ifBlank { "文字を認識できませんでした。" }
+
+                rawResult.text = result.text.ifBlank {
+                    "文字を認識できませんでした。"
+                }
+
                 if (result.text.isNotBlank()) {
                     classify(result.text)
                     status.text = "読み取り完了。項目を確認・修正してください。"
@@ -138,116 +173,293 @@ class MainActivity : AppCompatActivity() {
             }
     }
 
-    // OCRの行情報を使い、誤分類しやすい曖昧な候補は空欄にする。
+    // OCR結果の分類
     private fun classify(text: String) {
+
         val lines = text.lines()
-            .map { it.replace('\u3000', ' ').trim() }
-            .filter { it.isNotBlank() }
+            .map {
+                it.replace('\u3000', ' ').trim()
+            }
+            .filter {
+                it.isNotBlank()
+            }
+
         val all = lines.joinToString("\n")
 
         fun put(label: String, value: String?) {
-            if (!value.isNullOrBlank()) inputs[label]?.setText(value.trim())
+            if (!value.isNullOrBlank()) {
+                inputs[label]?.setText(value.trim())
+            }
         }
-        fun clean(value: String) =
-            value.replace(Regex("^[\\s:：・|｜]+|[\\s:：・|｜]+$"), "").trim()
 
+        fun clean(value: String): String {
+            return value
+                .replace(Regex("^[\\s:：・|｜]+|[\\s:：・|｜]+$"), "")
+                .trim()
+        }
+
+        // メールアドレス
         val emailRegex = Regex(
-            "[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE
+            "[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}",
+            RegexOption.IGNORE_CASE
         )
+
         put("メールアドレス", emailRegex.find(all)?.value)
+
+        // URL
+        val correctedUrlText = all.replace(
+            Regex("(https?://[^\\s,，]+),([a-zA-Z]{2,})"),
+            "$1.$2"
+        )
 
         val urlRegex = Regex(
             "(?:https?://)?(?:www\\.)?[A-Z0-9-]+(?:\\.[A-Z0-9-]+)+(?:/[A-Z0-9._~:/?#\\[\\]@!$&'()*+,;=%-]*)?",
             RegexOption.IGNORE_CASE
         )
-        put("URL", urlRegex.findAll(all)
-            .map { it.value.trimEnd('.', ',', '。', ')', '）') }
-            .firstOrNull { !it.contains("@") && !it.contains("JCSS", true) })
 
-        val mobileRegex = Regex("0[789]0[-ー－ ]?\\d{4}[-ー－ ]?\\d{4}")
-        val phoneRegex = Regex("0\\d{1,4}[-ー－ ]\\d{1,4}[-ー－ ]\\d{3,4}")
+        val url = urlRegex.findAll(correctedUrlText)
+            .map {
+                it.value.trimEnd('.', ',', '。', ')', '）')
+            }
+            .firstOrNull {
+                !it.contains("@") &&
+                !it.contains("JCSS", true)
+            }
+
+        put("URL", url)
+
+        // 電話番号
+        val mobileRegex = Regex(
+            "0[789]0[-ー－ ]?\\d{4}[-ー－ ]?\\d{4}"
+        )
+
+        val phoneRegex = Regex(
+            "0\\d{1,4}[-ー－ ]\\d{1,4}[-ー－ ]\\d{3,4}"
+        )
+
         val faxLine = lines.firstOrNull {
-            it.contains("FAX", true) || it.contains("ファクス")
+            it.contains("FAX", true) ||
+            it.contains("ファクス")
         }
+
         val telLine = lines.firstOrNull {
             (it.contains("TEL", true) || it.contains("電話")) &&
-                !it.contains("FAX", true)
+            !it.contains("FAX", true)
         }
 
         put("携帯電話", mobileRegex.find(all)?.value)
-        put("FAX", faxLine?.let { phoneRegex.find(it)?.value })
-        put("電話番号", telLine?.let { phoneRegex.find(it)?.value }
-            ?: phoneRegex.findAll(all).map { it.value }
-                .firstOrNull { !mobileRegex.matches(it) })
 
-        put("郵便番号", Regex("〒?\\s*\\d{3}[-ー－]\\d{4}")
-            .find(all)?.value?.replace("〒", "")?.trim())
+        put(
+            "FAX",
+            faxLine?.let {
+                phoneRegex.find(it)?.value
+            }
+        )
 
+        put(
+            "電話番号",
+            telLine?.let {
+                phoneRegex.find(it)?.value
+            } ?: phoneRegex.findAll(all)
+                .map { it.value }
+                .firstOrNull {
+                    !mobileRegex.matches(it)
+                }
+        )
+
+        // 郵便番号
+        val postalRegex = Regex(
+            "〒?\\s*\\d{3}[-ー－]\\d{4}"
+        )
+
+        val postal = postalRegex.find(all)?.value
+            ?.replace("〒", "")
+            ?.replace(Regex("\\s+"), "")
+
+        put("郵便番号", postal)
+
+        // 住所
         val addressLine = lines.firstOrNull { line ->
-            (line.contains("都") || line.contains("道") ||
-                line.contains("府") || line.contains("県")) &&
-                (line.contains("市") || line.contains("区") ||
-                    line.contains("町") || line.contains("村"))
-        } ?: lines.firstOrNull { line ->
-            (line.contains("市") || line.contains("区") ||
-                line.contains("町") || line.contains("村")) &&
-                !line.contains("営業部") && !line.contains("技術部")
+            (line.contains("市") ||
+             line.contains("区") ||
+             line.contains("町") ||
+             line.contains("村")) &&
+            !line.contains("営業部") &&
+            !line.contains("技術部")
         }
-        put("住所", addressLine?.replace(
-            Regex("^〒?\\s*\\d{3}[-ー－]\\d{4}\\s*"), ""
-        ))
 
-        val companyLine = lines.firstOrNull { line ->
-            listOf("株式会社", "有限会社", "合同会社", "合資会社", "合名会社")
-                .any { line.contains(it) }
+        val address = addressLine?.let {
+            clean(
+                postalRegex.replace(it, "")
+                    .replace(Regex("^〒\\s*"), "")
+            )
         }
+
+        put("住所", address)
+
+        // 会社名
+        val companyLine = lines.firstOrNull { line ->
+            listOf(
+                "株式会社",
+                "有限会社",
+                "合同会社",
+                "合資会社",
+                "合名会社"
+            ).any {
+                line.contains(it)
+            }
+        }
+
         put("会社名", companyLine)
 
+        // 部署名
         val departmentWords = listOf(
-            "営業部", "技術部", "総務部", "管理部", "製造部", "品質保証部",
-            "営業課", "技術課", "総務課", "管理課", "開発課",
-            "事業部", "グループ", "支店", "営業所", "研究所"
+            "計量計測課",
+            "分銅チーム",
+            "品質保証部",
+            "営業部",
+            "技術部",
+            "総務部",
+            "管理部",
+            "製造部",
+            "開発部",
+            "営業課",
+            "技術課",
+            "総務課",
+            "管理課",
+            "開発課",
+            "事業部",
+            "グループ",
+            "支店",
+            "営業所",
+            "研究所"
         )
+
         val departmentLine = lines.firstOrNull { line ->
-            departmentWords.any { line.contains(it) }
+            departmentWords.any {
+                line.contains(it)
+            }
         }
-        put("部署", departmentLine?.let {
-            clean(it.replace(companyLine.orEmpty(), ""))
-        })
 
+        // 役職
         val titleWords = listOf(
-            "代表取締役", "取締役社長", "執行役員", "本部長",
-            "専務", "常務", "取締役", "社長", "部長", "次長",
-            "課長", "係長", "主任", "所長", "室長",
-            "マネージャー", "リーダー", "代表"
+            "代表取締役",
+            "取締役社長",
+            "執行役員",
+            "本部長",
+            "専務",
+            "常務",
+            "取締役",
+            "社長",
+            "部長",
+            "次長",
+            "課長",
+            "係長",
+            "主任",
+            "所長",
+            "室長",
+            "マネージャー",
+            "リーダー",
+            "代表"
         )
-        val titleLine = lines.firstOrNull { line ->
-            titleWords.any { line.contains(it) }
-        }
-        put("役職", titleLine?.let { line ->
-            val word = titleWords.sortedByDescending { it.length }
-                .firstOrNull { line.contains(it) }
-            if (word != null) clean(line.substring(line.indexOf(word))) else null
-        })
 
+        val titleLine = lines.firstOrNull { line ->
+            titleWords.any {
+                line.contains(it)
+            }
+        }
+
+        val title = titleLine?.let { line ->
+            titleWords
+                .sortedByDescending { it.length }
+                .firstOrNull {
+                    line.contains(it)
+                }
+        }
+
+        put("役職", title)
+
+        // 部署行から役職を取り除く
+        val department = departmentLine?.let { line ->
+            var value = line
+
+            titleWords.forEach { word ->
+                value = value.replace(word, "")
+            }
+
+            clean(value)
+        }
+
+        put("部署", department)
+
+        // 氏名
+        // 空白を除去してから判定する
         val excludedWords = listOf(
-            "株式会社", "有限会社", "合同会社", "営業部", "技術部",
-            "総務部", "管理部", "品質保証", "TEL", "FAX", "〒",
-            "http", "www", "代表", "社長", "取締役", "部長",
-            "課長", "主任", "所長"
+            "株式会社",
+            "有限会社",
+            "合同会社",
+            "計量計測課",
+            "分銅チーム",
+            "営業部",
+            "技術部",
+            "総務部",
+            "管理部",
+            "品質保証",
+            "TEL",
+            "FAX",
+            "〒",
+            "http",
+            "www",
+            "代表",
+            "社長",
+            "取締役",
+            "部長",
+            "課長",
+            "係長",
+            "主任",
+            "所長",
+            "室長",
+            "JCSS",
+            "認定事業",
+            "センター"
         )
+
         val nameCandidate = lines.asSequence()
-            .map { clean(it.replace(Regex("(様|殿)$"), "")) }
-            .filter { line -> excludedWords.none { line.contains(it, true) } }
-            .filter { !emailRegex.containsMatchIn(it) }
-            .filter { !phoneRegex.containsMatchIn(it) && !mobileRegex.containsMatchIn(it) }
-            .filter { !urlRegex.containsMatchIn(it) }
-            .filter { it.matches(Regex("^[一-龯々ぁ-んァ-ヶー\\s]{2,12}$")) }
+            .map {
+                clean(
+                    it.replace(Regex("(様|殿)$"), "")
+                ).replace(Regex("\\s+"), "")
+            }
+            .filter { line ->
+                excludedWords.none {
+                    line.contains(it, true)
+                }
+            }
+            .filter {
+                !emailRegex.containsMatchIn(it)
+            }
+            .filter {
+                !phoneRegex.containsMatchIn(it)
+            }
+            .filter {
+                !mobileRegex.containsMatchIn(it)
+            }
+            .filter {
+                !urlRegex.containsMatchIn(it)
+            }
+            .filter {
+                it.matches(
+                    Regex("^[一-龯々ぁ-んァ-ヶー]{2,12}$")
+                )
+            }
             .firstOrNull()
+
         put("氏名", nameCandidate)
     }
 
     private fun clearFields() {
-        inputs.values.forEach { it.text.clear() }
+        inputs.values.forEach {
+            it.text.clear()
+        }
     }
 }
