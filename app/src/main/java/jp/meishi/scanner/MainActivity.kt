@@ -12,6 +12,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
@@ -90,6 +91,47 @@ class MainActivity : AppCompatActivity() {
             clearFields()
             status.text = "入力内容をクリアしました。"
         }
+
+        findViewById<Button>(R.id.aboutButton).setOnClickListener {
+            showAboutDialog()
+        }
+    }
+
+    private fun showAboutDialog() {
+        val version = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+                ?: "不明"
+        } catch (e: Exception) {
+            "不明"
+        }
+
+        val message = """
+            MEISHI
+            
+            BUSINESS CARD SCANNER
+            
+            名刺画像から文字を読み取り、
+            連絡先情報を整理するためのアプリです。
+            
+            【主な機能】
+            ・名刺画像の読み込み
+            ・画像の90°回転
+            ・日本語OCR読み取り
+            ・読み取り結果の確認・編集
+            ・OCR原文の表示
+            
+            【アプリ情報】
+            バージョン：$version
+            
+            Developed by
+            Seiichiro Miura
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("このアプリについて")
+            .setMessage(message)
+            .setPositiveButton("閉じる", null)
+            .show()
     }
 
     private fun createFields() {
@@ -184,14 +226,12 @@ class MainActivity : AppCompatActivity() {
                 .trim()
         }
 
-        // メールアドレス
         val emailRegex = Regex(
             "[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}",
             RegexOption.IGNORE_CASE
         )
         put("メールアドレス", emailRegex.find(all)?.value)
 
-        // URL
         val correctedUrlText = all.replace(
             Regex("(https?://[^\\s,，]+),([a-zA-Z]{2,})"),
             "$1.$2"
@@ -210,7 +250,6 @@ class MainActivity : AppCompatActivity() {
 
         put("URL", url)
 
-        // 電話番号
         val mobileRegex = Regex("0[789]0[-ー－ ]?\\d{4}[-ー－ ]?\\d{4}")
         val phoneRegex = Regex("0\\d{1,4}[-ー－ ]\\d{1,4}[-ー－ ]\\d{3,4}")
 
@@ -233,11 +272,7 @@ class MainActivity : AppCompatActivity() {
                     .firstOrNull { !mobileRegex.matches(it) }
         )
 
-        // 郵便番号
-        // 電話番号の一部を誤認しないよう、行単位で判定する
-        val postalRegex = Regex(
-            "〒?\\s*(\\d{3})[-ー－](\\d{4})"
-        )
+        val postalRegex = Regex("〒?\\s*(\\d{3})[-ー－](\\d{4})")
 
         val postalLine = lines.firstOrNull { line ->
             line.contains("〒") && postalRegex.containsMatchIn(line)
@@ -260,7 +295,6 @@ class MainActivity : AppCompatActivity() {
 
         put("郵便番号", postal)
 
-        // 住所
         val addressLine = lines.firstOrNull { line ->
             (line.contains("市") || line.contains("区") ||
                 line.contains("町") || line.contains("村")) &&
@@ -277,7 +311,6 @@ class MainActivity : AppCompatActivity() {
 
         put("住所", address)
 
-        // 会社名
         val companyLine = lines.firstOrNull { line ->
             listOf(
                 "株式会社", "有限会社", "合同会社",
@@ -287,7 +320,6 @@ class MainActivity : AppCompatActivity() {
 
         put("会社名", companyLine)
 
-        // 部署
         val departmentWords = listOf(
             "計量計測課", "分銅チーム", "品質保証部",
             "営業部", "技術部", "総務部", "管理部",
@@ -300,7 +332,6 @@ class MainActivity : AppCompatActivity() {
             departmentWords.any { line.contains(it) }
         }
 
-        // 役職
         val titleWords = listOf(
             "代表取締役", "取締役社長", "執行役員",
             "本部長", "専務", "常務", "取締役",
@@ -320,7 +351,6 @@ class MainActivity : AppCompatActivity() {
 
         put("役職", title)
 
-        // 部署から役職を除去
         val department = departmentLine?.let { line ->
             var value = line
             titleWords.forEach { word ->
@@ -331,7 +361,6 @@ class MainActivity : AppCompatActivity() {
 
         put("部署", department)
 
-        // 氏名
         val excludedWords = listOf(
             "株式会社", "有限会社", "合同会社",
             "計量計測課", "分銅チーム",
